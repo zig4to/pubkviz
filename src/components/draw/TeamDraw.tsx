@@ -78,14 +78,23 @@ function randomInt(max: number) {
   return buf[0] % max;
 }
 
-// Razdeli v ceil(n / size) skupin: najprej premešani moški po vrsti v skupine,
+// Število skupin: če se ne izide, dobijo nekatere skupine osebo VEČ (17 po 2 →
+// 7 dvojic + 1 trojica, nihče ne ostane sam). Samo kadar bi morale dobiti več
+// kot eno osebo preveč (14 po 5 → 7/7), raje osebo manj (5/5/4).
+function groupCountFor(n: number, size: number) {
+  const s = Math.max(1, size);
+  const fewer = Math.max(1, Math.floor(n / s));
+  return n <= fewer * (s + 1) ? fewer : Math.ceil(n / s);
+}
+
+// Razdeli v groupCountFor skupin: najprej premešani moški po vrsti v skupine,
 // nato premešane ženske nadaljujejo tam, kjer so moški končali. Tako se
 // velikosti razlikujejo največ za 1 in spola sta čim bolj enakomerno
 // razporejena (npr. 4 moški + 4 ženske po 2 → v vsaki skupini moški in ženska).
 // Vrstni red skupin na koncu premešamo, da prve niso vedno tiste z več moškimi.
 function draw(men: string[], women: string[], size: number): string[][] {
   const all = [...shuffle(men), ...shuffle(women)];
-  const count = Math.max(1, Math.ceil(all.length / size));
+  const count = groupCountFor(all.length, size);
   const groups: string[][] = Array.from({ length: count }, () => []);
   all.forEach((n, i) => groups[i % count].push(n));
   return shuffle(groups.map((g) => shuffle(g)));
@@ -138,7 +147,7 @@ export default function TeamDraw() {
   const names = [...men, ...women];
   const teamNames = parseNames(teamText);
   const canDraw = names.length >= 2 && size >= 1;
-  const groupCount = Math.max(1, Math.ceil(names.length / Math.max(1, size)));
+  const groupCount = groupCountFor(names.length, size);
   // Ali lahko vsaka skupina dobi vsaj enega moškega in eno žensko?
   const mixedShort = men.length > 0 && women.length > 0 && Math.min(men.length, women.length) < groupCount;
 
@@ -245,7 +254,9 @@ export default function TeamDraw() {
           {names.length >= 2 && (
             <p className="text-xs text-gray-500 dark:text-gray-400">
               {groupCount} {groupCount === 1 ? "skupina" : groupCount === 2 ? "skupini" : groupCount < 5 ? "skupine" : "skupin"}
-              {names.length % size !== 0 && groupCount > 1 && " — nekatere bodo imele osebo manj"}
+              {names.length % size !== 0 &&
+                groupCount > 1 &&
+                (groupCount * size < names.length ? " — nekatere bodo imele osebo več" : " — nekatere bodo imele osebo manj")}
               {mixedShort &&
                 (men.length > women.length
                   ? " — žensk je manj, preostali moški bodo skupaj"
